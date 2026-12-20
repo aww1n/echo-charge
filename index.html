@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f3">
+  <meta name="description" content="Echo Charge — карта зарядных станций для электромобилей. Найдите станцию рядом с собой или в выбранном городе.">
+  <title>Echo Charge — карта зарядок</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="assets/maplibre-gl.css">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="assets/maplibre-gl.js"></script>
+  <script defer src="assets/moscow-stations.js"></script>
+  <script defer src="data.js"></script>
+  <script defer src="map.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">К поиску зарядок</a>
+  <header class="header">
+    <div class="shell header-inner">
+      <div class="brand"><span class="brand-mark" data-icon="bolt-fill"></span><span>Echo Charge</span></div>
+      <nav class="nav" aria-label="Разделы">
+        <button id="nav-map" type="button" aria-current="page"><span data-icon="map"></span>Карта</button>
+        <button id="nav-favorites" type="button"><span data-icon="heart"></span>Избранное</button>
+      </nav>
+      <button id="install" class="secondary install" type="button" hidden>Установить</button>
+      <a class="demo-badge" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Данные OSM</a>
+    </div>
+  </header>
+
+  <main class="shell" id="main" tabindex="-1">
+    <div class="intro">
+      <div>
+        <h1 id="page-title">Зарядки рядом</h1>
+        <p class="origin"><span data-icon="map-pin"></span><span id="position-name">Москва</span></p>
+      </div>
+      <div class="intro-actions">
+        <button id="locate-me" class="primary" type="button"><span data-icon="locate"></span><span id="locate-label">Моё местоположение</span></button>
+        <button id="choose-city" class="secondary" type="button">Выбрать город</button>
+      </div>
+    </div>
+    <p id="file-launch-note" class="location-message" hidden>Для онлайн-поиска надёжнее открыть сайт через «Запустить Echo Charge.command» или <a href="http://127.0.0.1:4173/">по локальному адресу</a>, если он уже запущен.</p>
+    <p id="location-message" class="location-message" hidden></p>
+
+    <div class="workspace">
+      <section class="sidebar" aria-labelledby="list-title">
+        <div class="side-head">
+          <div class="side-title">
+            <h2 id="list-title">Станции</h2>
+            <span class="count" id="result-count" aria-hidden="true"></span>
+          </div>
+          <label class="search">
+            <span class="sr-only">Название или адрес станции</span>
+            <span class="search-icon" data-icon="search"></span>
+            <input id="station-search" type="search" placeholder="Название или адрес" autocomplete="off">
+          </label>
+          <div class="filters" role="group" aria-label="Тип разъёма">
+            <button type="button" class="chip" data-filter="all" aria-pressed="true">Все</button>
+            <button type="button" class="chip" data-filter="dc" aria-pressed="false">DC</button>
+            <button type="button" class="chip" data-filter="Type 2" aria-pressed="false">Type 2</button>
+            <button type="button" class="chip" data-filter="CCS2" aria-pressed="false">CCS2</button>
+            <button type="button" class="chip" data-filter="GB/T DC" aria-pressed="false">GB/T DC</button>
+          </div>
+        </div>
+        <div class="list-caption">
+          <span id="list-caption">По прямой · до 20 км</span>
+          <button type="button" id="refresh-stations" aria-label="Обновить список станций" title="Обновить список станций" data-icon="refresh"></button>
+        </div>
+        <p class="station-note" id="station-note" hidden></p>
+        <div class="station-scroll" id="station-scroll">
+          <ul class="station-list" id="station-list" aria-label="Найденные станции"></ul>
+          <p class="empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></p>
+          <button type="button" class="secondary load-more" id="load-more" hidden>Показать ещё</button>
+        </div>
+      </section>
+
+      <section class="map" aria-label="Карта зарядных станций">
+        <div id="map-placeholder" class="map-placeholder"><span><strong id="map-message-title">Загружаем карту</strong><span id="map-message-text">Станции можно открыть из списка.</span></span></div>
+        <div class="map-stage" id="map-stage"></div>
+        <button id="search-map" class="primary map-search" type="button" hidden>Искать здесь</button>
+        <div class="map-tools" role="group" aria-label="Управление картой">
+          <div class="zoom">
+            <button id="zoom-in" type="button" aria-label="Приблизить" title="Приблизить" data-icon="plus"></button>
+            <button id="zoom-out" type="button" aria-label="Отдалить" title="Отдалить" data-icon="minus"></button>
+          </div>
+          <button id="recenter" type="button" aria-label="К точке отсчёта" title="К точке отсчёта" data-icon="locate"></button>
+        </div>
+        <div class="legend" aria-label="Легенда карты">
+          <span><i class="legend-dot"></i>Станция</span>
+          <span><i class="legend-dot position"></i><span id="location-legend">Точка отсчёта</span></span>
+        </div>
+        <div class="attribution">
+          <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>
+          <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a>
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+        </div>
+      </section>
+    </div>
+    <div id="announcement" class="sr-only" role="status" aria-atomic="true"></div>
+  </main>
+
+  <footer class="shell footer">
+    <p>Данные карты могут быть неполными. Занятость станций не отслеживается.</p>
+    <button type="button" id="about">О данных и установке</button>
+  </footer>
+
+  <dialog id="city-dialog" aria-labelledby="city-title">
+    <form method="dialog"><button class="close" type="submit" aria-label="Закрыть" data-icon="x"></button></form>
+    <h2 id="city-title">Выберите город</h2>
+    <p>Поиск станций начнётся от центра города.</p>
+    <form class="city-form" id="city-form" role="search">
+      <label class="search">
+        <span class="sr-only">Название города</span>
+        <span class="search-icon" data-icon="search"></span>
+        <input id="city-search" type="search" placeholder="Город или посёлок" minlength="2" maxlength="80" autocomplete="off" required autofocus>
+      </label>
+      <button type="submit" class="primary" id="city-submit">Найти</button>
+    </form>
+    <span class="city-credits">Поиск по <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noopener noreferrer">GeoNames через Open-Meteo</a></span>
+    <p class="city-status" id="city-status" role="status" hidden></p>
+    <div class="city-examples" id="city-examples" aria-label="Города">
+      <button class="chip" data-city="Москва" type="button">Москва</button>
+      <button class="chip" data-city="Казань" type="button">Казань</button>
+      <button class="chip" data-city="Санкт-Петербург" type="button">Санкт-Петербург</button>
+    </div>
+    <div class="city-results" id="city-results"></div>
+  </dialog>
+
+  <dialog id="location-dialog" aria-labelledby="location-title">
+    <form method="dialog"><button class="close" type="submit" aria-label="Закрыть" data-icon="x"></button></form>
+    <h2 id="location-title">Моё местоположение</h2>
+    <p>Браузер попросит разрешение. Точная точка нужна для расчёта расстояний и остаётся на странице. Overpass получит округлённый район поиска, а OpenFreeMap — область, показанную на карте.</p>
+    <div class="dialog-footer"><button id="permit-location" class="primary" type="button">Запросить доступ</button></div>
+  </dialog>
+
+  <dialog id="station-dialog" aria-labelledby="detail-name">
+    <form method="dialog"><button class="close" type="submit" aria-label="Закрыть" data-icon="x"></button></form>
+    <h2 id="detail-name"></h2>
+    <p id="detail-address"></p>
+    <dl class="detail-facts" id="detail-facts"></dl>
+    <div class="detail-actions">
+      <a id="detail-route" class="primary" target="_blank" rel="noopener noreferrer"><span data-icon="route"></span>Маршрут</a>
+      <button id="detail-map" class="secondary" type="button">На карте</button>
+      <button id="detail-favorite" class="secondary detail-heart" type="button" aria-label="Избранное" aria-pressed="false" data-icon="heart"></button>
+    </div>
+    <a class="detail-source" id="detail-source" target="_blank" rel="noopener noreferrer">Запись в OpenStreetMap</a>
+  </dialog>
+
+  <dialog id="about-dialog" aria-labelledby="about-title">
+    <form method="dialog"><button class="close" type="submit" aria-label="Закрыть" data-icon="x"></button></form>
+    <h2 id="about-title">О данных и установке</h2>
+    <p>Станции загружаются из <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>. Часть зарядок может отсутствовать, а разъёмы, мощность и режим работы указаны там, где их добавили участники карты.</p>
+    <p>Города ищутся по <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noopener noreferrer">GeoNames через Open-Meteo</a>. Расстояния считаются по прямой. Маршрут открывается в Google Maps.</p>
+    <p class="native-install-info">На HTTPS-адресе или localhost приложение можно установить через меню браузера. На iPhone откройте сайт в Safari и нажмите «Поделиться» → «На экран Домой».</p>
+    <p>Без сети доступны избранное и сохранённый снимок станций Москвы. Для карты, поиска городов и обновления нужен интернет.</p>
+  </dialog>
+</body>
+</html>
